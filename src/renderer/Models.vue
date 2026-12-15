@@ -131,7 +131,10 @@ async function model() {
           }}<el-input-number v-model="p.price" :min="0" :step="0.1" :precision="4"
         /></label>
         <el-button
-          v-if="!Object.values(config.routes).includes(p.id)"
+          v-if="
+            !Object.values(config.routes).includes(p.id) &&
+            config.profiles.filter((row) => row.provider === p.provider).length > 1
+          "
           @click="
             () => {
               config.profiles.splice(idx, 1)

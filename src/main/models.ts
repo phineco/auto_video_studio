@@ -218,13 +218,18 @@ export function models(store: Store, signal: () => AbortSignal) {
       if (stage === 'review' && !v.output) throw Error('请先导出选中版本')
       if (stage === 'review' || stage === 'caption') {
         const output = stage === 'review' ? v.output : v.clip || v.output
-        if (output) {
+        {
           frames = []
           for (let i = 0; i < Math.min(c.samples, 6); i++) {
             const offset = ((i + 0.5) * (p.end - p.start)) / Math.min(c.samples, 6)
-            const time = output === v.clip ? offset : p.start + offset
+            const part = (p.end - p.start) / v.offsets.length
+            const time = !output
+              ? v.offsets[Math.floor(offset / part)] + (offset % part)
+              : output === v.clip
+                ? offset
+                : p.start + offset
             const file = join(store.root, p.id, 'inspect' + i + '.jpg')
-            await frame(store.path(output), time, file, signal())
+            await frame(store.path(output || p.source), time, file, signal())
             frames.push({ file, time: p.start + offset })
           }
         }

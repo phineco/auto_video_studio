@@ -72,6 +72,7 @@ function remove() {
 async function choose(kind: 'clip' | 'voice') {
   const id = await call('select', kind)
   if (id && v.value) {
+    if (kind === 'clip') v.value.model = '外部视频'
     v.value[kind] = id
     invalidate(v.value)
   }
@@ -247,7 +248,9 @@ function sync(play: boolean) {
       </div>
       <h4>画面 · {{ (p.end - p.start).toFixed(2) }} 秒</h4>
       <template v-if="!v.clip">
-        <p>按顺序等长拼接。拖动原片进度，再点击取点设置每段起始秒。</p>
+        <p>
+          预设按原片时长比例取点，请核对实际内容。按顺序等长拼接。拖动原片进度，再点击取点设置每段起始秒。
+        </p>
         <div class="line" v-for="(_, i) in v.offsets" :key="i">
           <small>0{{ i + 1 }}</small>
           <el-input-number
@@ -279,6 +282,7 @@ function sync(play: boolean) {
             () => {
               if (!v) return
               delete v.clip
+              delete v.model
               invalidate(v)
             }
           "

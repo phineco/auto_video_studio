@@ -64,7 +64,10 @@ async function run(k: Stage) {
         p.value.id,
         k,
         count.value,
-        degree.value + ' ' + brief.value + ' ' + v.value.prompt,
+        degree.value +
+          ' ' +
+          brief.value +
+          (k === 'caption' || k === 'review' ? ' ' + v.value.prompt + ' ' + v.value.caption : ''),
         index.value
       )
       const text = row.result!
@@ -174,7 +177,7 @@ async function transcribe() {
         <p>可分步执行，也可直接填写资料。无转写时，模型无法获知画面外的口播。</p>
         <div class="line">
           <el-button @click="transcribe" :disabled="!c.whisper || !p.audio">本地语音转写</el-button
-          ><small>需先配置 Whisper</small>
+          ><small>{{ c.whisper ? 'Whisper · 本机处理' : '需先配置 Whisper' }}</small>
         </div>
         <el-input
           v-model="p.transcript"
@@ -274,7 +277,7 @@ async function transcribe() {
           ><el-button :disabled="!v.caption" @click="speech">合成配音</el-button>
         </div>
         <audio v-if="v.voice" :src="media(v.voice)" controls />
-        <p>配音会覆盖替换段原声。重写时优先查看替换视频，其次查看已导出版本，最后参考原片。</p>
+        <p>配音会覆盖替换段原声。重写时优先查看替换视频，其次查看已导出版本，最后根据原片取点抽帧。</p>
         <div class="line">
           <el-button @click="s.view = 'edit'">检查取点</el-button
           ><el-button type="primary" @click="s.batch([v])">导出此版</el-button
@@ -302,8 +305,7 @@ async function transcribe() {
           <el-button v-else @click="useResult(row)">应用到当前版本</el-button>
         </div>
         <div v-if="row.task && !row.asset" class="line">
-          <small>{{ row.task }}</small
-          ><el-button @click="resume(row)">继续查询</el-button>
+          <small>{{ row.task }}</small><el-button @click="resume(row)">继续查询</el-button>
         </div>
         <small>{{ new Date(row.at).toLocaleString() }}</small>
       </article>
