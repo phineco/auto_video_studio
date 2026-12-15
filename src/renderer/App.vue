@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import Models from './Models.vue'
+import Creative from './Creative.vue'
+import { Settings2, Sparkles } from 'lucide-vue-next'
 import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import {
@@ -27,7 +30,9 @@ const player = ref<HTMLVideoElement>(),
 const tabs = [
   ['home', '项目库', PanelsTopLeft],
   ['edit', '分镜剪辑', Scissors],
-  ['compare', '版本对比', Columns2]
+  ['creative', 'AI 创作', Sparkles],
+  ['compare', '版本对比', Columns2],
+  ['models', '模型中心', Settings2]
 ] as const
 onMounted(() => s.refresh())
 function go(key: string) {
@@ -100,7 +105,7 @@ function sync(play: boolean) {
         v-for="[key, label, icon] in tabs"
         :key="key"
         :class="{ active: key === view }"
-        :disabled="!p && key !== 'home'"
+        :disabled="!p && key !== 'home' && key !== 'models'"
         @click="go(key)"
       >
         <component :is="icon" :size="16" />{{ label }}
@@ -108,6 +113,7 @@ function sync(play: boolean) {
     </nav>
     <el-button type="primary" @click="s.load()"><Plus :size="16" />导入视频</el-button>
   </header>
+  <Models v-if="view === 'models'" /><Creative v-if="view === 'creative' && p && v" />
   <main v-if="view === 'home'" class="library">
     <div class="intro">
       <div class="eyebrow">AUTO VIDEO STUDIO &nbsp; / &nbsp; 01</div>
@@ -158,8 +164,9 @@ function sync(play: boolean) {
     </section>
     <section class="center">
       <div class="spread">
-        <strong :title="p.name">{{ p.name }}</strong
-        ><small>{{ p.width }} × {{ p.height }} · {{ p.audio ? '有声' : '无声' }}</small>
+        <strong :title="p.name">{{ p.name }}</strong><small
+          >{{ p.width }} × {{ p.height }} · {{ p.audio ? '有声' : '无声' }}</small
+        >
       </div>
       <div class="screen">
         <video
@@ -254,8 +261,11 @@ function sync(play: boolean) {
           <el-button
             size="small"
             @click="
-              v.offsets[i] = Math.min(time, p.duration - (p.end - p.start) / v.offsets.length)
-              invalidate(v)
+              () => {
+                if (!v || !p) return
+                v.offsets[i] = Math.min(time, p.duration - (p.end - p.start) / v.offsets.length)
+                invalidate(v)
+              }
             "
             >取点</el-button
           >
@@ -266,8 +276,11 @@ function sync(play: boolean) {
       <template v-else
         ><video class="mini" :src="media(v.clip)" controls /><el-button
           @click="
-            delete v.clip
-            invalidate(v)
+            () => {
+              if (!v) return
+              delete v.clip
+              invalidate(v)
+            }
           "
           >恢复原片取材</el-button
         ></template
@@ -279,8 +292,11 @@ function sync(play: boolean) {
       <template v-else
         ><audio controls :src="media(v.voice)" /><el-button
           @click="
-            delete v.voice
-            invalidate(v)
+            () => {
+              if (!v) return
+              delete v.voice
+              invalidate(v)
+            }
           "
           >恢复原声</el-button
         ></template
@@ -329,8 +345,10 @@ function sync(play: boolean) {
           <el-checkbox v-if="item.output" v-model="item.accepted">审核通过</el-checkbox>
           <button
             @click="
-              selected = i
-              view = 'edit'
+              () => {
+                selected = i
+                view = 'edit'
+              }
             "
           >
             编辑</button

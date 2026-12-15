@@ -9,9 +9,10 @@
     "dev": "electron-vite dev",
     "typecheck": "vue-tsc --noEmit",
     "build": "npm run typecheck && electron-vite build",
-    "test": "tsx --test tests/*.test.ts",
+    "test": "node --import tsx --test tests/*.test.ts",
     "start": "electron .",
-    "pack": "npm run build && node scripts/pack.mjs"
+    "pack": "npm run build && node scripts/pack.mjs",
+    "smoke": "electron scripts/smoke.mjs"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

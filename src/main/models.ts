@@ -1,0 +1,210 @@
+import { existsSync } from 'node:fs'
+import { safeStorage } from 'electron'
+import { randomUUID } from 'node:crypto'
+import { join } from 'node:path'
+import {
+  initial,
+  base,
+  allowed,
+  selected,
+  stages,
+  estimate,
+  remaining,
+  type Usage,
+  type Config,
+  type Profile,
+  type Stage,
+  type Route
+} from '../config'
+import { Store } from './store'
+import { sample, chat, codex, instruction, transcribe, speak, parsePlans } from '../core/ai'
+import { frame } from '../core/media'
+
+export function models(store: Store, signal: () => AbortSignal) {
+  const config = () => store.get('settings', initial())
+  const usage = (id: string) => store.get<Usage[]>('usage/' + id, [])
+  const key = (profile: Profile) => {
+    const encrypted = store.get('token/' + profile.id, '')
+    return encrypted ? safeStorage.decryptString(Buffer.from(encrypted, 'base64')) : ''
+  }
+  function configure(c: Config, keys: Record<string, string>) {
+    const previous = config()
+    const profiles = c.profiles.map((p) => {
+      const {
+        id,
+        label,
+        provider,
+        url,
+        model,
+        price,
+        resolution,
+        seconds,
+        voice,
+        imageNode,
+        textNode,
+        textField
+      } = p
+      const clean = {
+        id,
+        label,
+        provider,
+        url: ['cosy', 'codex'].includes(provider) ? '' : base(url),
+        model,
+        price,
+        resolution,
+        seconds,
+        voice,
+        imageNode,
+        textNode,
+        textField
+      }
+      estimate(clean)
+      return clean
+    })
+    for (const [k, id] of Object.entries(c.routes))
+      if (!profiles.some((p) => p.id === id && allowed(k as Route, p))) throw Error('模型与环节不匹配')
+    if (
+      !Number.isFinite(c.budget) ||
+      c.budget < 0 ||
+      !Number.isInteger(c.samples) ||
+      c.samples < 2 ||
+      c.samples > 32
+    )
+      throw Error('预算或抽帧数无效')
+    const next = profiles.map((p) => {
+      const prev = previous.profiles.find((a) => a.id === p.id)
+      const reset = prev?.url !== p.url || prev?.provider !== p.provider
+      const secret = keys[p.id]
+      if (secret) store.set('token/' + p.id, safeStorage.encryptString(secret).toString('base64'))
+      else if (reset || secret === '') store.set('token/' + p.id, '')
+      return { ...p, hasKey: !!store.get('token/' + p.id, '') }
+    })
+    for (const old of previous.profiles)
+      if (!next.some((p) => p.id === old.id)) store.set('token/' + old.id, '')
+    store.set('settings', { ...c, profiles: next })
+    return config()
+  }
+  if (!store.get('settings', null)) {
+    const c = initial()
+    const path = join(process.resourcesPath, 'ggml-base.bin')
+    if (existsSync(path)) c.whisper = store.asset(path, 'model')
+    store.set('settings', c)
+  }
+  async function track(
+    id: string,
+    stage: Route,
+    operation: (p: Profile, token: string, r: Usage, s: AbortSignal) => Promise<void>,
+    variant?: string
+  ) {
+    const c = config(),
+      p = selected(c, stage),
+      cost = estimate(p)
+    const rows = usage(id)
+    remaining(rows, c.budget, cost)
+    const token = key(p)
+    if (!['codex', 'cosy', 'chat'].includes(p.provider) && !token) throw Error('请在模型中心配置密钥')
+    const row: Usage = {
+      id: randomUUID(),
+      stage,
+      label: p.label,
+      model: p.model,
+      at: Date.now(),
+      elapsed: 0,
+      status: '处理中',
+      cost,
+      variant
+    }
+    rows.unshift(row)
+    const save = () => store.set('usage/' + id, rows)
+    save()
+    try {
+      await operation(p, token, row, signal())
+      row.status = '完成'
+      return row
+    } catch (e) {
+      row.status = '未完成'
+      throw e
+    } finally {
+      row.elapsed = Date.now() - row.at
+      save()
+    }
+  }
+  return {
+    config,
+    configure,
+    usage,
+    plans: (id: string, text: string, count: number) => parsePlans(text, store.project(id), count),
+    asr: async (id: string) => {
+      if (!config().whisper) throw Error('请在模型中心选择 Whisper GGML 模型文件')
+      return transcribe(
+        store.path(store.project(id).source),
+        store.path(config().whisper, 'model'),
+        signal()
+      )
+    },
+    analyze: async (id: string, stage: Stage, count: number, extra: string, index: number) => {
+      const p = store.project(id),
+        c = config(),
+        v = p.variants[index]
+      if (!(stage in stages) || !Number.isInteger(count) || count < 1 || count > 10)
+        throw Error('分析参数无效')
+      const needsFrames = ['analysis', 'review', 'caption'].includes(stage)
+      let frames = needsFrames
+        ? sample(p.shots, c.samples).map((sh) => ({
+            time: (sh.start + sh.end) / 2,
+            file: store.path(sh.thumb)
+          }))
+        : []
+      if (stage === 'review' && !v.output) throw Error('请先导出选中版本')
+      if (stage === 'review' || stage === 'caption') {
+        const output = stage === 'review' ? v.output : v.clip || v.output
+        if (output) {
+          frames = []
+          for (let i = 0; i < Math.min(c.samples, 6); i++) {
+            const offset = ((i + 0.5) * (p.end - p.start)) / Math.min(c.samples, 6)
+            const time = output === v.clip ? offset : p.start + offset
+            const file = join(store.root, p.id, 'inspect' + i + '.jpg')
+            await frame(store.path(output), time, file, signal())
+            frames.push({ file, time: p.start + offset })
+          }
+        }
+      }
+      const prompt = instruction(
+        stage,
+        c.prompts[stage],
+        p,
+        count,
+        extra,
+        frames.map((f) => f.time)
+      )
+      const images = frames.map((f) => f.file)
+      return track(
+        id,
+        stage,
+        async (provider, secret, row, s) => {
+          row.result =
+            provider.provider === 'codex'
+              ? await codex(provider, prompt, images, stage === 'plan', s)
+              : await chat(provider, secret, prompt, images, s)
+          if (stage === 'plan') parsePlans(row.result, p, count)
+        },
+        v.id
+      )
+    },
+    speech: async (id: string, index: number) => {
+      const p = store.project(id),
+        v = p.variants[index]
+      if (!v.caption.trim()) throw Error('请先填写台词')
+      return track(
+        id,
+        'voice',
+        async (profile, _key, row, s) => {
+          const out = join(store.root, id, row.id + '.mp3')
+          await speak(v.caption, profile, out, s)
+          row.asset = store.asset(out)
+        },
+        v.id
+      )
+    }
+  }
+}

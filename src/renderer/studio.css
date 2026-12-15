@@ -378,3 +378,40 @@ audio {
     transform: rotate(360deg);
   }
 }
+.panels,
+.history {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+.panels article,
+.history article {
+  padding: 22px;
+}
+.panels label {
+  display: grid;
+  grid-template-columns: 108px 1fr;
+  align-items: center;
+  margin: 13px 0;
+  color: #aeb6c5;
+}
+.panels .line {
+  margin: 15px 0;
+}
+.history pre {
+  white-space: pre-wrap;
+  line-height: 1.7;
+  overflow: auto;
+  max-height: 260px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1200px) {
+  nav button {
+    font-size: 13px;
+    padding: 8px;
+  }
+  .brand {
+    font-size: 13px;
+  }
+}

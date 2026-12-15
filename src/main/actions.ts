@@ -1,3 +1,4 @@
+import { models } from './models'
 import { dialog, shell } from 'electron'
 import { basename, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
@@ -37,6 +38,7 @@ export async function ingest(store: Store, file: string, signal?: AbortSignal) {
 }
 export function actions(store: Store, signal: () => AbortSignal) {
   return {
+    ...models(store, signal),
     list: () => store.list(),
     open: (id: string) => {
       const p = store.project(id)
