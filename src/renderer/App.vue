@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { bounds, fork, invalidate, setRange } from '../board'
 import { ElMessage } from 'element-plus'
+import BoardCanvas from './BoardCanvas.vue'
+import { Workflow } from 'lucide-vue-next'
 import Models from './Models.vue'
 import Creative from './Creative.vue'
 import { Settings2, Sparkles } from 'lucide-vue-next'
@@ -31,6 +33,7 @@ const player = ref<HTMLVideoElement>(),
   time = ref(0)
 const tabs = [
   ['home', '项目库', PanelsTopLeft],
+  ['board', '创作画布', Workflow],
   ['edit', '分镜剪辑', Scissors],
   ['creative', 'AI 创作', Sparkles],
   ['compare', '版本对比', Columns2],
@@ -54,6 +57,7 @@ function range(a: number, b: number) {
   }
 }
 function clone() {
+  if (p.value!.variants.length >= 30) return ElMessage.warning('最多保留 30 个版本')
   const row = fork(v.value!)
   selected.value = p.value!.variants.push(row) - 1
 }
@@ -70,12 +74,18 @@ async function choose(kind: 'clip' | 'voice') {
   }
 }
 watch(
+  () => v.value?.id,
+  (id) => {
+    if (id && p.value?.board) p.value.board.selected = id
+  }
+)
+watch(
   p,
   async () => {
     try {
       await s.save()
     } catch (e: any) {
-      console.error(e.message)
+      ElMessage.error('项目未保存，' + e.message)
     }
   },
   { deep: true }
@@ -106,6 +116,7 @@ function sync(play: boolean) {
     </nav>
     <el-button type="primary" @click="s.load()"><Plus :size="16" />导入视频</el-button>
   </header>
+  <BoardCanvas v-if="view === 'board' && p && v" :key="p.id" />
   <Models v-if="view === 'models'" /><Creative v-if="view === 'creative' && p && v" />
   <main v-if="view === 'home'" class="library">
     <div class="intro">

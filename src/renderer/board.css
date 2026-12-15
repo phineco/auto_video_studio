@@ -1,0 +1,353 @@
+.canvas {
+  overflow: hidden;
+  --mint: #65dcba;
+  --stroke: #2b323e;
+  font-size: 13px;
+}
+.canvas .line {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+.canvas .fields .line > .el-input-number {
+  min-width: 0;
+  flex: 1;
+}
+.canvas .line .el-input-number .el-input__wrapper {
+  padding: 0 4px;
+}
+.canvas .line .el-input-number .el-input__inner {
+  font-size: 13px;
+}
+.canvas svg.lucide {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+.canvas .bar {
+  background: #14171d;
+  border-bottom: 1px solid var(--stroke);
+  padding: 0 17px;
+  height: 53px;
+}
+.canvas b {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bar b {
+  max-width: 26vw;
+}
+.bar svg,
+.nodeTitle svg {
+  color: var(--mint);
+}
+.bar .el-button svg {
+  color: inherit;
+}
+.canvas .workspace {
+  display: flex;
+  height: calc(100% - 53px);
+}
+.canvas .stage {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  background: radial-gradient(ellipse at 45% 45%, #191f29 0%, #101318 78%);
+}
+.canvas .tools {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  border: 1px solid #35404d;
+  border-radius: 11px;
+  background: #1a2028f5;
+  padding: 4px;
+  gap: 4px;
+}
+.canvas .vue-flow__minimap {
+  background: #151a21;
+  border: 1px solid #334354;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.canvas .vue-flow__handle {
+  width: 13px;
+  height: 13px;
+  border: 3px solid #181d24;
+  background: #657a94;
+  z-index: 2;
+  border-radius: 100%;
+}
+.canvas .vue-flow__handle.send,
+.canvas .vue-flow__handle.receive {
+  background: #69dfc2;
+  width: 18px;
+  height: 18px;
+  box-shadow: 0 0 0 1px #408976;
+}
+.canvas .vue-flow__handle:hover {
+  background: #fff;
+}
+.canvas .card {
+  background: #1c222b;
+  border: 1px solid #3b4452;
+  box-shadow: 0 7px 20px #06080d40;
+  border-radius: 15px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  font-size: 14px;
+  user-select: none;
+}
+.canvas .card.selected {
+  background: #1a282b;
+  border-color: #63deb9;
+  box-shadow:
+    0 0 0 3px #43e8bd23,
+    0 12px 28px #06080d52;
+}
+.canvas .nodeTitle {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-weight: 600;
+  font-size: 15px;
+  height: 24px;
+}
+.canvas .nodeTitle small {
+  margin-left: auto;
+  font-weight: 400;
+}
+.canvas .card small {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  color: #a9b6c8;
+  font-size: 13px;
+}
+.canvas .card button {
+  padding: 6px;
+  font-size: 13px;
+}
+.canvas .original {
+  width: 194px;
+}
+.canvas button.poster {
+  position: relative;
+  background: #10141b;
+  height: 144px;
+  width: 100%;
+  padding: 0;
+}
+.canvas .poster img {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.canvas .poster svg {
+  position: absolute;
+  background: #080d14b8;
+  padding: 9px;
+  border-radius: 50%;
+  width: 37px;
+  height: 37px;
+  color: white;
+}
+.canvas .shotsCard {
+  width: 238px;
+}
+.canvas .sheet {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  max-height: 248px;
+  overflow: auto;
+}
+.canvas .frames {
+  display: flex;
+  gap: 5px;
+  overflow: auto;
+  height: 95px;
+}
+.canvas .frames button,
+.canvas .sheet button {
+  padding: 0;
+  position: relative;
+  overflow: hidden;
+  border: 2px solid transparent;
+  background: #11161e;
+  min-width: 0;
+}
+.canvas .sheet button {
+  height: 118px;
+  cursor: grab;
+}
+.canvas .frames button {
+  min-width: 54px;
+  flex: 1;
+}
+.canvas .frames .add {
+  min-width: 32px;
+  flex: 0;
+  border: 1px dashed #526371;
+  background: transparent;
+}
+.canvas .sheet img,
+.canvas .frames img {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+}
+.canvas .frames span,
+.canvas .sheet span {
+  position: absolute;
+  bottom: 2px;
+  left: 2px;
+  font-size: 12px;
+  color: white;
+  background: #0b1018d9;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.canvas button.chosen {
+  border-color: var(--mint);
+}
+.canvas .branch {
+  width: 286px;
+}
+.canvas .nodeTitle em {
+  font: 600 13px ui-monospace;
+  color: var(--mint);
+  background: #254842;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+.canvas .result {
+  width: 201px;
+}
+.canvas .result svg {
+  color: #b3b0fc;
+}
+.canvas .output {
+  background: #252b39;
+  padding: 11px;
+  border-radius: 8px;
+  display: grid;
+  gap: 5px;
+}
+.canvas .use,
+.canvas .card small.done {
+  color: var(--mint);
+}
+.canvas .export {
+  width: 100%;
+  background: #302f47;
+  color: #c7c5ff;
+}
+.canvas .inspector {
+  width: 300px;
+  background: #161a21;
+  border-left: 1px solid var(--stroke);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.canvas .switch {
+  gap: 3px;
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--stroke);
+}
+.canvas .switch button {
+  flex: 1;
+  white-space: nowrap;
+  padding: 7px 5px;
+}
+.canvas .fields {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 16px;
+  gap: 11px;
+}
+.canvas .fields > * {
+  flex-shrink: 0;
+}
+.canvas .fields video,
+.canvas .reference {
+  height: 148px;
+  object-fit: contain;
+  background: #090c11;
+  border-radius: 8px;
+}
+.canvas audio {
+  width: 100%;
+  height: 36px;
+}
+.canvas .fields strong {
+  font-size: 14px;
+}
+.canvas .fields small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.canvas .fields .el-slider {
+  width: 94%;
+  align-self: center;
+  height: 18px;
+}
+.canvas .el-slider__button {
+  height: 14px;
+  width: 14px;
+}
+.canvas .take {
+  background: #20262f;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 6px;
+  gap: 3px;
+  cursor: pointer;
+}
+.canvas .take.current {
+  border-color: #59ba9e;
+  background: #1a2b2c;
+}
+.canvas .take button {
+  padding: 5px;
+}
+.canvas .take img {
+  width: 44px;
+  height: 46px;
+  object-fit: contain;
+  background: #101319;
+  border-radius: 4px;
+  margin-right: 5px;
+}
+.canvas .take .el-input-number {
+  width: 100px;
+}
+.canvas .append {
+  border: 1px dashed #3d495b;
+}
+.canvas .bottom {
+  padding: 14px;
+  border-top: 1px solid var(--stroke);
+}
+.canvas .bottom button {
+  flex: 1;
+}
+@media (max-width: 1160px) {
+  .canvas .inspector {
+    width: 274px;
+  }
+  .canvas .fields {
+    padding: 11px;
+  }
+  .canvas .bar b {
+    max-width: 18vw;
+  }
+}

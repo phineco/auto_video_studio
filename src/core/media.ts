@@ -225,7 +225,7 @@ export async function render(
       )
   }
   const tmp = join(dir, 'preview.partial.mp4'),
-    dest = join(dir, 'video.mp4')
+    dest = join(dir, preview ? 'preview.mp4' : 'video.mp4')
   await ff(
     [
       ...args,

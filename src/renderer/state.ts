@@ -49,8 +49,11 @@ export const useStudio = defineStore('studio', () => {
       const p = id ? await call('open', id) : await call('importVideo')
       if (p) {
         project.value = p
-        selected.value = 0
-        view.value = 'edit'
+        selected.value = Math.max(
+          0,
+          p.variants.findIndex((v) => v.id === p.board?.selected)
+        )
+        view.value = 'board'
         await refresh()
       }
     })
@@ -74,7 +77,7 @@ export const useStudio = defineStore('studio', () => {
       }
       if (errors.length) throw Error(errors.join(' / '))
       if (!cancelled) {
-        view.value = 'compare'
+        if (view.value !== 'board') view.value = 'compare'
         ElMessage.success('导出完成，可并排审核成片')
       }
     })

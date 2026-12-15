@@ -61,6 +61,67 @@ app.once('browser-window-created', (_, win) => {
       await sleep(450)
       await capture('home')
       await click('选择本地视频')
+      await until('document.querySelectorAll(".vue-flow__node").length===8')
+      await sleep(800)
+      await capture('canvas')
+      const current = () => js("(async()=>window.studio('open',(await window.studio('list'))[0].id))()")
+      const point = (selector) =>
+        js(
+          `(()=>{const r=document.querySelector('${selector}').getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.round(r.top+r.height/2)}})()`
+        )
+      async function drag(from, to) {
+        const a = await point(from),
+          b = typeof to === 'string' ? await point(to) : { x: a.x + to.x, y: a.y + to.y }
+        const send = (type, { x, y }) =>
+          js(
+            `document.elementFromPoint(${x},${y}).dispatchEvent(new MouseEvent('${type}',{bubbles:true,cancelable:true,view:window,clientX:${x},clientY:${y},button:0,buttons:${type === 'mouseup' ? 0 : 1}}))`
+          )
+        await send('mousedown', a)
+        for (let i = 1; i <= 12; i++) {
+          await send('mousemove', {
+            x: Math.round(a.x + ((b.x - a.x) * i) / 12),
+            y: Math.round(a.y + ((b.y - a.y) * i) / 12)
+          })
+          await sleep(18)
+        }
+        await sleep(110)
+        await send('mouseup', b)
+        await sleep(250)
+      }
+      const original = await current()
+      await drag('.original .nodeTitle', { x: 18, y: -75 })
+      assert.ok((await current()).board.positions.source.y < 210)
+      await drag('.send', '.receive')
+      const connected = await current()
+      assert.deepEqual(connected.variants[0].offsets, [0])
+      assert.deepEqual(connected.variants[1], original.variants[1])
+      await js("document.querySelector('[title^=撤销]').click()")
+      await sleep(200)
+      assert.deepEqual((await current()).variants, original.variants)
+      await js("document.querySelector('[title^=重做]').click()")
+      await sleep(120)
+      assert.deepEqual((await current()).variants, connected.variants)
+      await js("document.querySelector('[title^=撤销]').click()")
+      await sleep(120)
+      await click('复制分支')
+      await until('document.querySelectorAll(".branch").length===4')
+      await sleep(350)
+      await click('追加镜头')
+      await until('document.querySelectorAll(".take").length===2')
+      assert.deepEqual((await current()).variants.slice(0, 3), original.variants)
+      await js("document.querySelector('.bottom button').click()")
+      await until('document.querySelector(".screen")?.readyState>=2')
+      assert.ok(Math.abs((await js("document.querySelector('.screen').duration")) - original.end) < 0.1)
+      await js("document.querySelector('.el-dialog__headerbtn').click()")
+      await sleep(450)
+      await js("document.querySelector('[title=删除此分支]').click()")
+      await until('document.querySelectorAll(".branch").length===3')
+      await sleep(300)
+      await js("document.querySelector('[title=显示全部]').click()")
+      await sleep(450)
+      const savedViewport = (await current()).board.viewport
+      assert.ok(savedViewport.zoom > 0)
+      await click('分镜剪辑')
       await until('document.querySelector("video")?.readyState>=2')
       await js("document.querySelector('video').muted=true;document.querySelector('video').play()")
       await until("document.querySelector('video').currentTime>0.25")
@@ -110,7 +171,11 @@ app.once('browser-window-created', (_, win) => {
       await click('项目库')
       await sleep(350)
       await js('document.querySelector(".gallery button").click()')
-      await until('document.querySelector(".editor")')
+      await until('document.querySelectorAll(".result .use").length===3')
+      await sleep(500)
+      assert.deepEqual((await current()).board.positions.source, connected.board.positions.source)
+      assert.deepEqual((await current()).board.viewport, savedViewport)
+      await capture('reopen')
       console.log('PASS: import, player, batch export, compare and reopen')
       app.exit(0)
     } catch (e) {
