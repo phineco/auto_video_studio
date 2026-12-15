@@ -415,3 +415,21 @@ audio {
     font-size: 13px;
   }
 }
+.strip {
+  display: flex;
+  overflow: auto;
+  gap: 4px;
+  margin: 8px 0;
+}
+.strip img {
+  height: 64px;
+  width: 50px;
+  object-fit: cover;
+}
+.refimg {
+  width: 46%;
+  height: 184px;
+  object-fit: contain;
+  background: #0c1015;
+  border-radius: 7px;
+}

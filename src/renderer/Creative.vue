@@ -86,6 +86,60 @@ async function run(k: Stage) {
     }
   })
 }
+async function selectImage() {
+  const id = await call('select', 'image')
+  if (id) v.value.image = id
+}
+function useResult(row: Usage) {
+  if (row.stage === 'image') v.value.image = row.asset
+  else if (row.stage === 'video') {
+    v.value.clip = row.asset
+    v.value.model = row.label + ' · ' + row.model
+    delete v.value.output
+    delete v.value.accepted
+  }
+}
+async function resume(row: Usage) {
+  await s.run('继续查询已提交任务', async () => {
+    await call('resumeTask', p.value.id, row.id)
+    await refresh()
+  })
+}
+async function generate(k: 'video' | 'image', all = false) {
+  const items = all ? p.value.variants.filter((a) => a.image && a.prompt.trim() && !a.clip) : [v.value]
+  const price = estimate(route(k))
+  if (!items.length) return ElMessage.warning('没有同时具备首帧和提示词的待生成版本')
+  if (!price || !route(k).hasKey) return ElMessage.warning('请先在模型中心设置单价与密钥')
+  if (total.value + price * items.length > c.value.budget + 1e-8)
+    return ElMessage.warning('超出项目估算预算')
+  if (
+    !(await approve(
+      k,
+      items.length +
+        ' 份提示词' +
+        (k === 'video' ? '及对应首帧' : '') +
+        '，合计预估 ¥' +
+        (price * items.length).toFixed(2) +
+        '，以下为单次费用'
+    ))
+  )
+    return
+  await s.run('正在生成', async () => {
+    await s.save()
+    try {
+      for (const [n, item] of items.entries()) {
+        if (s.cancelled()) break
+        s.busy = '生成 ' + (n + 1) + ' / ' + items.length + ' · ' + item.name
+        index.value = p.value.variants.indexOf(item)
+        const row = await call('generate', p.value.id, index.value, k)
+        useResult(row)
+        await s.save()
+      }
+    } finally {
+      await refresh()
+    }
+  })
+}
 async function speech() {
   if (!(await approve('voice', '所选版本台词和音色参数'))) return
   await s.run('合成配音', async () => {
@@ -168,6 +222,39 @@ async function transcribe() {
           :rows="4"
           placeholder="镜头提示词，描述场景、动作、节奏和构图"
         />
+        <h4>参考首帧</h4>
+        <div class="line">
+          <el-button @click="selectImage">选择图片</el-button
+          ><el-button :disabled="!v.prompt" @click="generate('image')">按提示词生成首帧</el-button>
+        </div>
+        <p>也可以直接选用下方原片帧。文字生图只发送提示词。</p>
+        <div class="strip">
+          <button
+            v-for="sh in p.shots"
+            :key="sh.thumb"
+            @click="v.image = sh.thumb"
+            :class="{ active: v.image === sh.thumb }"
+          >
+            <img :src="media(sh.thumb)" />
+          </button>
+        </div>
+        <div class="line">
+          <img v-if="v.image" class="refimg" :src="media(v.image)" /><video
+            v-if="v.clip"
+            class="refimg"
+            :src="media(v.clip)"
+            controls
+          />
+        </div>
+        <p>
+          {{ route('video').label }} · 预估 ¥{{ estimate(route('video')).toFixed(2) }} /
+          条。批量只处理已有首帧和提示词、尚无替换视频的版本。
+        </p>
+        <div class="line">
+          <el-button type="primary" :disabled="!v.image || !v.prompt" @click="generate('video')"
+            >生成本版视频</el-button
+          ><el-button @click="generate('video', true)">批量生成视频</el-button>
+        </div>
         <h4>台词与配音</h4>
         <el-input
           v-model="v.caption"
@@ -208,6 +295,16 @@ async function transcribe() {
           {{ row.cost ? '¥' + row.cost : '未计价' }}
         </p>
         <pre>{{ row.result }}</pre>
+        <div v-if="row.asset" class="line">
+          <video v-if="row.stage === 'video'" controls class="refimg" :src="media(row.asset)" />
+          <img v-if="row.stage === 'image'" class="refimg" :src="media(row.asset)" />
+          <audio v-if="row.stage === 'voice'" controls :src="media(row.asset)" />
+          <el-button v-else @click="useResult(row)">应用到当前版本</el-button>
+        </div>
+        <div v-if="row.task && !row.asset" class="line">
+          <small>{{ row.task }}</small
+          ><el-button @click="resume(row)">继续查询</el-button>
+        </div>
         <small>{{ new Date(row.at).toLocaleString() }}</small>
       </article>
     </div>

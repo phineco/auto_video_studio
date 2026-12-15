@@ -98,6 +98,8 @@ export interface Usage {
   elapsed: number
   status: string
   task?: string
+  profileId?: string
+  endpoint?: string
   result?: string
   asset?: string
   variant?: string

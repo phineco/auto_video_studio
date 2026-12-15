@@ -1,3 +1,4 @@
+import { normalize, generateImage, submit, collect } from '../core/generation'
 import { existsSync } from 'node:fs'
 import { safeStorage } from 'electron'
 import { randomUUID } from 'node:crypto'
@@ -93,7 +94,13 @@ export function models(store: Store, signal: () => AbortSignal) {
   async function track(
     id: string,
     stage: Route,
-    operation: (p: Profile, token: string, r: Usage, s: AbortSignal) => Promise<void>,
+    operation: (
+      p: Profile,
+      token: string,
+      r: Usage,
+      s: AbortSignal,
+      persist: () => void
+    ) => Promise<void>,
     variant?: string
   ) {
     const c = config(),
@@ -118,7 +125,7 @@ export function models(store: Store, signal: () => AbortSignal) {
     const save = () => store.set('usage/' + id, rows)
     save()
     try {
-      await operation(p, token, row, signal())
+      await operation(p, token, row, signal(), save)
       row.status = '完成'
       return row
     } catch (e) {
@@ -133,6 +140,59 @@ export function models(store: Store, signal: () => AbortSignal) {
     config,
     configure,
     usage,
+    generate: async (id: string, index: number, stage: 'video' | 'image') => {
+      const p = store.project(id),
+        v = p.variants[index],
+        profile = selected(config(), stage)
+      if (!['video', 'image'].includes(stage) || !v?.prompt.trim()) throw Error('请先填写提示词')
+      if (!profile.model) throw Error('请先配置模型或工作流 ID')
+      if (!estimate(profile)) throw Error('请先配置生成单价用于预算校验')
+      if (stage === 'video') {
+        if (!v.image) throw Error('请先选择首帧')
+        if (profile.provider === 'wan' && profile.seconds < p.end - p.start)
+          throw Error('万相生成时长短于替换区间')
+        if (
+          profile.provider === 'runninghub' &&
+          (!profile.textNode || !profile.imageNode || !profile.textField)
+        )
+          throw Error('请先配置图片与提示词节点')
+      }
+      return track(
+        id,
+        stage,
+        async (m, token, row, s, persist) => {
+          const file = join(store.root, p.id, row.id)
+          if (stage === 'image') {
+            await generateImage(m, token, v.prompt, p.width < p.height, file + '.jpg', s)
+            row.asset = store.asset(file + '.jpg')
+          } else {
+            const jpeg = await normalize(store.path(v.image!), file + '.jpg', s)
+            row.profileId = m.id
+            row.endpoint = m.url
+            row.task = await submit(m, token, v.prompt, jpeg, s)
+            persist()
+            const duration = await collect(m, token, row.task, file + '.mp4', s)
+            row.asset = store.asset(file + '.mp4')
+            row.result = '生成视频 ' + duration.toFixed(2) + ' 秒'
+          }
+        },
+        v.id
+      )
+    },
+    resumeTask: async (id: string, rowId: string) => {
+      const p = store.project(id),
+        rows = usage(id),
+        row = rows.find((r) => r.id === rowId)
+      if (!row?.task || row.asset) throw Error('无可查询的任务')
+      const m = config().profiles.find((a) => a.id === row.profileId && a.url === row.endpoint)
+      if (!m) throw Error('原服务配置已修改，请恢复原地址')
+      const path = join(store.root, p.id, row.id + '.mp4')
+      await collect(m, key(m), row.task, path, signal())
+      row.asset = store.asset(path)
+      row.status = '完成'
+      store.set('usage/' + id, rows)
+      return row
+    },
     plans: (id: string, text: string, count: number) => parsePlans(text, store.project(id), count),
     asr: async (id: string) => {
       if (!config().whisper) throw Error('请在模型中心选择 Whisper GGML 模型文件')

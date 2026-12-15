@@ -79,5 +79,18 @@ export const useStudio = defineStore('studio', () => {
       }
     })
   }
-  return { project, recent, selected, busy, view, run, save, load, refresh, batch, cancel }
+  return {
+    project,
+    recent,
+    selected,
+    busy,
+    view,
+    run,
+    save,
+    load,
+    refresh,
+    batch,
+    cancel,
+    cancelled: () => cancelled
+  }
 })
