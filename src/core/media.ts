@@ -18,7 +18,7 @@ export async function ff(args: string[], signal?: AbortSignal) {
   }
 }
 
-export async function probe(file: string) {
+export async function probe(file: string, minDuration = 0.5) {
   const { stdout } = await execute('ffprobe', [
     '-v',
     'error',
@@ -31,7 +31,7 @@ export async function probe(file: string) {
   const { streams, format } = JSON.parse(stdout)
   const video = streams.find((s: any) => s.codec_type === 'video' && !s.disposition?.attached_pic)
   const duration = Number(video?.duration || format.duration)
-  if (!video || !Number.isFinite(duration) || duration < 0.5)
+  if (!video || !Number.isFinite(duration) || duration < minDuration)
     throw Error('请选择时长至少为 0.5 秒的有效视频')
   const rotate = video.side_data_list?.find((s: any) => s.rotation)?.rotation || 0
   const [w, h] = Math.abs(rotate) % 180 ? [video.height, video.width] : [video.width, video.height]
@@ -146,12 +146,27 @@ function timestamp(sec: number) {
   )
 }
 
-export async function render(file: string, edit: Edit, dir: string, signal?: AbortSignal) {
+export async function render(
+  file: string,
+  edit: Edit,
+  dir: string,
+  signal?: AbortSignal,
+  preview = false
+) {
   const info = await probe(file)
   const parts = timeline(edit, info.duration)
-  const { start, end, clip, voice, caption } = edit,
-    span = end - start
-  const args = ['-loglevel', 'error', '-i', file]
+  const { clip, voice, caption } = edit,
+    span = edit.end - edit.start,
+    start = preview ? 0 : edit.start,
+    end = start + span,
+    duration = preview ? span : info.duration
+  const args = [
+    '-loglevel',
+    'error',
+    ...(preview ? ['-ss', String(edit.start), '-t', String(span)] : []),
+    '-i',
+    file
+  ]
   const filters: string[] = []
   const w = info.width - (info.width % 2),
     h = info.height - (info.height % 2)
@@ -200,7 +215,7 @@ export async function render(file: string, edit: Edit, dir: string, signal?: Abo
         ':a]adelay=' +
         Math.round(start * 1000) +
         ':all=1,apad=whole_dur=' +
-        info.duration +
+        duration +
         '[vo]'
     )
     if (info.audio)
@@ -235,18 +250,18 @@ export async function render(file: string, edit: Edit, dir: string, signal?: Abo
       '-pix_fmt',
       'yuv420p',
       '-t',
-      String(info.duration),
+      String(duration),
       '-movflags',
       '+faststart',
       tmp
     ],
     signal
   )
-  const check = await probe(tmp)
-  if (Math.abs(check.duration - info.duration) > 0.2 || ((info.audio || voice) && !check.audio))
+  const check = await probe(tmp, 0.05)
+  if (Math.abs(check.duration - duration) > 0.2 || ((info.audio || voice) && !check.audio))
     throw Error('导出时长或声轨校验未通过')
   await rename(tmp, dest)
-  if (caption?.trim())
+  if (!preview && caption?.trim())
     await writeFile(
       join(dir, 'video.srt'),
       '1\n' + timestamp(start) + ' --> ' + timestamp(end) + '\n' + caption.trim() + '\n'

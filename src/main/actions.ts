@@ -4,7 +4,7 @@ import { dialog, shell } from 'electron'
 import { basename, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { probe, storyboard, exportVersion } from '../core/media'
+import { probe, storyboard, exportVersion, render } from '../core/media'
 import { makeVariants, type Project } from '../shared'
 import { Store } from './store'
 
@@ -38,6 +38,22 @@ export async function ingest(store: Store, file: string, signal?: AbortSignal) {
   return p
 }
 export function actions(store: Store, signal: () => AbortSignal) {
+  function resolveEdit(id: string, variant: string) {
+    const p = store.project(id),
+      v = p.variants.find((row) => row.id === variant)
+    if (!v) throw Error('版本不存在')
+    return {
+      p,
+      v,
+      edit: {
+        ...bounds(p, v),
+        offsets: v.clip ? [0] : v.offsets,
+        clip: v.clip && store.path(v.clip),
+        voice: v.voice && store.path(v.voice),
+        caption: v.caption
+      }
+    }
+  }
   return {
     ...models(store, signal),
     list: () => store.list(),
@@ -67,19 +83,17 @@ export function actions(store: Store, signal: () => AbortSignal) {
       if (!d.canceled) return store.asset(d.filePaths[0], 'dir')
     },
     reveal: (id: string) => shell.showItemInFolder(store.path(id)),
+    preview: async (id: string, variant: string) => {
+      const { p, edit } = resolveEdit(id, variant)
+      // Keep only the latest preview for this project. Issue a fresh media URL on each rebuild.
+      const dest = await render(store.path(p.source), edit, join(store.root, p.id), signal(), true)
+      return store.asset(dest)
+    },
     render: async (id: string, variant: string, folder: string) => {
-      const p = store.project(id),
-        v = p.variants.find((row) => row.id === variant)
-      if (!v) throw Error('版本不存在')
+      const { p, v, edit } = resolveEdit(id, variant)
       const dest = await exportVersion(
         store.path(p.source),
-        {
-          ...bounds(p, v),
-          offsets: v.clip ? [0] : v.offsets,
-          clip: v.clip && store.path(v.clip),
-          voice: v.voice && store.path(v.voice),
-          caption: v.caption
-        },
+        edit,
         store.path(folder, 'dir'),
         v.name,
         { name: v.name, model: v.model, source: p.name, prompt: v.prompt },
