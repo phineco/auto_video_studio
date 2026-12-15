@@ -1,3 +1,4 @@
+import { scoped } from '../board'
 import { normalize, generateImage, submit, collect } from '../core/generation'
 import { existsSync } from 'node:fs'
 import { safeStorage } from 'electron'
@@ -141,8 +142,9 @@ export function models(store: Store, signal: () => AbortSignal) {
     configure,
     usage,
     generate: async (id: string, index: number, stage: 'video' | 'image') => {
-      const p = store.project(id),
-        v = p.variants[index],
+      const project = store.project(id),
+        v = project.variants[index],
+        p = scoped(project, v),
         profile = selected(config(), stage)
       if (!['video', 'image'].includes(stage) || !v?.prompt.trim()) throw Error('请先填写提示词')
       if (!profile.model) throw Error('请先配置模型或工作流 ID')
@@ -193,7 +195,11 @@ export function models(store: Store, signal: () => AbortSignal) {
       store.set('usage/' + id, rows)
       return row
     },
-    plans: (id: string, text: string, count: number) => parsePlans(text, store.project(id), count),
+    plans: (id: string, text: string, count: number, index: number) => {
+      const p = store.project(id),
+        v = p.variants[index]
+      return parsePlans(text, scoped(p, v), count).map((item: typeof v) => ({ ...item, range: v.range }))
+    },
     asr: async (id: string) => {
       if (!config().whisper) throw Error('请在模型中心选择 Whisper GGML 模型文件')
       return transcribe(
@@ -203,9 +209,10 @@ export function models(store: Store, signal: () => AbortSignal) {
       )
     },
     analyze: async (id: string, stage: Stage, count: number, extra: string, index: number) => {
-      const p = store.project(id),
+      const project = store.project(id),
         c = config(),
-        v = p.variants[index]
+        v = project.variants[index],
+        p = scoped(project, v)
       if (!(stage in stages) || !Number.isInteger(count) || count < 1 || count > 10)
         throw Error('分析参数无效')
       const needsFrames = ['analysis', 'review', 'caption'].includes(stage)

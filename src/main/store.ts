@@ -48,6 +48,17 @@ export class Store {
     const { start, end, variants, transcript, analysis, marketing } = data
     if (!Array.isArray(variants) || !variants.length || variants.length > 30)
       throw Error('请保留 1 到 30 个版本')
-    this.write({ ...p, start, end, variants, transcript, analysis, marketing })
+    this.write({
+      ...p,
+      start,
+      end,
+      variants,
+      transcript,
+      analysis,
+      marketing,
+      board: data.board,
+      brief: data.brief,
+      degree: data.degree
+    })
   }
 }

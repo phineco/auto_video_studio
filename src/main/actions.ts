@@ -1,3 +1,4 @@
+import { bounds } from '../board'
 import { models } from './models'
 import { dialog, shell } from 'electron'
 import { basename, join } from 'node:path'
@@ -73,8 +74,7 @@ export function actions(store: Store, signal: () => AbortSignal) {
       const dest = await exportVersion(
         store.path(p.source),
         {
-          start: p.start,
-          end: p.end,
+          ...bounds(p, v),
           offsets: v.clip ? [0] : v.offsets,
           clip: v.clip && store.path(v.clip),
           voice: v.voice && store.path(v.voice),

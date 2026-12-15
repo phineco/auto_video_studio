@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { bounds } from '../board'
 import { computed, onMounted, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -12,9 +13,13 @@ const p = computed(() => s.project!),
 const c = ref(initial()),
   history = ref<Usage[]>([]),
   count = ref(3),
-  degree = ref('中度 · 场景与动作'),
-  brief = ref(''),
+  degree = computed({
+    get: () => p.value.degree || '中度 · 场景与动作',
+    set: (x) => (p.value.degree = x)
+  }),
+  brief = computed({ get: () => p.value.brief || '', set: (x) => (p.value.brief = x) }),
   review = ref('')
+const region = computed(() => bounds(p.value, v.value))
 const stageNames: Record<string, string> = { ...stages, image: '首帧', video: '视频', voice: '配音' }
 const filter = ref('')
 const checked = ref<string[]>([])
@@ -82,7 +87,7 @@ async function run(k: Stage) {
       )
       const text = row.result!
       if (k === 'plan') {
-        const plans = await call('plans', p.value.id, text, count.value)
+        const plans = await call('plans', p.value.id, text, count.value, index.value)
         if (p.value.variants.length + plans.length > 30) throw Error('版本过多，请先删除部分版本')
         index.value = p.value.variants.length
         p.value.variants.push(...plans)
@@ -228,7 +233,10 @@ async function transcribe() {
             {{ item.name }}
           </button>
         </div>
-        <p>替换 {{ p.start.toFixed(2) }} – {{ p.end.toFixed(2) }} 秒。未指定视频时按原片取点重剪。</p>
+        <p>
+          替换 {{ region.start.toFixed(2) }} –
+          {{ region.end.toFixed(2) }} 秒。未指定视频时按原片取点重剪。
+        </p>
         <el-input
           v-model="v.prompt"
           type="textarea"

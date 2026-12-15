@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { bounds, fork, invalidate, setRange } from '../board'
+import { ElMessage } from 'element-plus'
 import Models from './Models.vue'
 import Creative from './Creative.vue'
 import { Settings2, Sparkles } from 'lucide-vue-next'
@@ -42,27 +44,17 @@ function go(key: string) {
 function seek(t: number) {
   if (player.value) player.value.currentTime = t
 }
-function invalidate(item: Variant) {
-  delete item.output
-  delete item.accepted
-}
+const region = computed(() => (p.value && v.value ? bounds(p.value, v.value) : { start: 0, end: 0 }))
 function range(a: number, b: number) {
-  const x = p.value!
-  x.start = Math.max(0, Math.min(a, x.duration - 0.25))
-  x.end = Math.min(x.duration, Math.max(b, x.start + 0.25))
-  x.variants.forEach((row) => {
-    row.offsets = row.offsets.map((t) =>
-      Math.min(t, x.duration - (x.end - x.start) / row.offsets.length)
-    )
-    invalidate(row)
-  })
-  seek(x.start)
+  try {
+    setRange(p.value!, v.value!, a, b)
+    seek(a)
+  } catch (e: any) {
+    ElMessage.warning(e.message)
+  }
 }
 function clone() {
-  const row = JSON.parse(JSON.stringify(v.value)) as Variant
-  invalidate(row)
-  row.name += ' 副本'
-  row.id = crypto.randomUUID()
+  const row = fork(v.value!)
   selected.value = p.value!.variants.push(row) - 1
 }
 function remove() {
@@ -193,31 +185,31 @@ function sync(play: boolean) {
         />
         <div
           :style="{
-            left: (p.start / p.duration) * 100 + '%',
-            width: ((p.end - p.start) / p.duration) * 100 + '%'
+            left: (region.start / p.duration) * 100 + '%',
+            width: ((region.end - region.start) / p.duration) * 100 + '%'
           }"
         ></div>
         <i :style="{ left: (time / p.duration) * 100 + '%' }"></i>
       </div>
       <div class="line">
-        <small>替换区间</small>
+        <small>此版区间</small>
         <el-input-number
           size="small"
           :precision="2"
           :min="0"
-          :max="p.end - 0.25"
+          :max="region.end - 0.25"
           :step="0.1"
-          :model-value="p.start"
-          @change="range($event || 0, p!.end)"
+          :model-value="region.start"
+          @change="range($event || 0, region.end)"
         />至
         <el-input-number
           size="small"
           :precision="2"
-          :min="p.start + 0.25"
+          :min="region.start + 0.25"
           :max="p.duration"
           :step="0.1"
-          :model-value="p.end"
-          @change="range(p!.start, $event || p!.duration)"
+          :model-value="region.end"
+          @change="range(region.start, $event || p!.duration)"
         />秒 <el-button size="small" @click="range(0, Math.min(5, p.duration / 2))">恢复开头</el-button>
       </div>
     </section>
@@ -246,7 +238,7 @@ function sync(play: boolean) {
           <Trash2 :size="16" />
         </button>
       </div>
-      <h4>画面 · {{ (p.end - p.start).toFixed(2) }} 秒</h4>
+      <h4>画面 · {{ (region.end - region.start).toFixed(2) }} 秒</h4>
       <template v-if="!v.clip">
         <p>
           预设按原片时长比例取点，请核对实际内容。按顺序等长拼接。拖动原片进度，再点击取点设置每段起始秒。
@@ -258,7 +250,7 @@ function sync(play: boolean) {
             :precision="2"
             :step="0.1"
             :min="0"
-            :max="p.duration - (p.end - p.start) / v.offsets.length"
+            :max="p.duration - (region.end - region.start) / v.offsets.length"
             @change="invalidate(v)"
           />
           <el-button
@@ -266,7 +258,10 @@ function sync(play: boolean) {
             @click="
               () => {
                 if (!v || !p) return
-                v.offsets[i] = Math.min(time, p.duration - (p.end - p.start) / v.offsets.length)
+                v.offsets[i] = Math.min(
+                  time,
+                  p.duration - (region.end - region.start) / v.offsets.length
+                )
                 invalidate(v)
               }
             "

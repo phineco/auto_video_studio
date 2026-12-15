@@ -1,4 +1,10 @@
+export interface Board {
+  positions: Record<string, { x: number; y: number }>
+  viewport?: { x: number; y: number; zoom: number }
+  selected?: string
+}
 export interface Variant {
+  range?: { start: number; end: number }
   id: string
   name: string
   prompt: string
@@ -12,6 +18,9 @@ export interface Variant {
   model?: string
 }
 export interface Project {
+  board?: Board
+  brief?: string
+  degree?: string
   id: string
   name: string
   source: string
