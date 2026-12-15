@@ -27,6 +27,18 @@ dialog.showOpenDialog = async (opts) => ({
   canceled: false,
   filePaths: [opts.properties.includes('openDirectory') ? dir : input]
 })
+// Test a compatible endpoint without sending material to a third party.
+const originalFetch = globalThis.fetch
+let calls = 0
+globalThis.fetch = async (url, options) => {
+  if (String(url) === 'http://127.0.0.1:8099/v1/chat/completions') {
+    const req = JSON.parse(options.body)
+    assert.equal(req.model, 'test-model')
+    calls++
+    return Response.json({ choices: [{ message: { content: '测试 ' + calls } }] })
+  }
+  return originalFetch(url, options)
+}
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 app.once('browser-window-created', (_, win) => {
   win.webContents.on('console-message', (details) => {
@@ -62,9 +74,27 @@ app.once('browser-window-created', (_, win) => {
       await capture('models')
       await click('保存全部设置')
       await until("document.body.innerText.includes('已保存模型')")
+      await js(`(async()=>{
+ const cfg=await window.studio('config')
+ const m=cfg.profiles.find(p=>p.provider==='chat')
+ m.model='test-model'
+ m.price=0.1
+ m.url='http://127.0.0.1:8099/v1'
+ cfg.routes.marketing=m.id
+ await window.studio('configure',cfg,{})
+ const [p]=await window.studio('list')
+ for(let i=0;i<3;i++)await window.studio('analyze',p.id,'marketing',1,'',0)
+ })()`)
       await click('AI 创作')
       await sleep(350)
       await capture('creative')
+      await until('document.querySelectorAll(".history article").length===3')
+      await js('document.querySelectorAll(".history input")[0].click()')
+      await js('document.querySelectorAll(".history input")[2].click()')
+      await until('document.querySelectorAll(".history article").length===2')
+      assert.equal(calls, 3)
+      await click('清除选择')
+      await until('document.querySelectorAll(".history article").length===3')
       await click('分镜剪辑')
       await sleep(200)
       await click('全部导出')

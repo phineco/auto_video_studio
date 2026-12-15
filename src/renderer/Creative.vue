@@ -15,6 +15,16 @@ const c = ref(initial()),
   degree = ref('中度 · 场景与动作'),
   brief = ref(''),
   review = ref('')
+const stageNames: Record<string, string> = { ...stages, image: '首帧', video: '视频', voice: '配音' }
+const filter = ref('')
+const checked = ref<string[]>([])
+const visible = computed(() =>
+  history.value.filter((row) =>
+    checked.value.length === 2
+      ? checked.value.includes(row.id)
+      : !filter.value || row.stage === filter.value
+  )
+)
 const route = (k: Route) => selected(c.value, k)
 const total = computed(() => history.value.reduce((a, row) => a + row.cost, 0))
 const passed = computed(() => p.value.variants.filter((x) => x.accepted && x.output).length)
@@ -286,20 +296,50 @@ async function transcribe() {
         <p style="white-space: pre-wrap">{{ review }}</p>
       </article>
     </div>
-    <h2>调用记录与结果对照</h2>
-    <p>
-      修改模型配置后可用相同输入再次执行。已提交但未完成的调用按预估价保留，最终费用以服务商账单为准。
+    <div class="spread">
+      <h2>调用记录</h2>
+      <div class="line">
+        <el-select style="width: 165px" v-model="filter" @change="checked = []" aria-label="按环节筛选">
+          <el-option value="" label="全部环节" />
+          <el-option v-for="(name, k) in stageNames" :key="k" :value="k" :label="name" />
+        </el-select>
+        <el-button v-if="checked.length" @click="checked = []"
+          >清除选择 ({{ checked.length }}/2)</el-button
+        >
+      </div>
+    </div>
+    <p v-if="visible.length">
+      勾选两条记录即可并排查看。未完成的调用保留预估费用，实际费用以服务商账单为准。
     </p>
+    <p v-else>当前没有调用记录。</p>
     <div class="history">
-      <article v-for="row in history" :key="row.id">
-        <h3>{{ row.label }} · {{ row.status }}</h3>
+      <article v-for="row in visible" :key="row.id">
+        <div class="spread">
+          <h3>{{ row.label }} · {{ row.status }}</h3>
+          <el-checkbox
+            :model-value="checked.includes(row.id)"
+            @change="
+              checked = checked.includes(row.id)
+                ? checked.filter((id) => id !== row.id)
+                : [...checked, row.id]
+            "
+            >对照</el-checkbox
+          >
+        </div>
         <p>
-          {{ row.model }} / {{ row.stage }} · {{ (row.elapsed / 1000).toFixed(1) }} s ·
-          {{ row.cost ? '¥' + row.cost : '未计价' }}
+          {{ row.model || '默认模型' }} / {{ stageNames[row.stage] }} ·
+          {{ (row.elapsed / 1000).toFixed(1) }} s ·
+          {{ row.cost ? '预估 ¥' + row.cost : '未计价' }}
         </p>
         <pre>{{ row.result }}</pre>
         <div v-if="row.asset" class="line">
-          <video v-if="row.stage === 'video'" controls class="refimg" :src="media(row.asset)" />
+          <video
+            v-if="row.stage === 'video'"
+            controls
+            class="refimg"
+            preload="metadata"
+            :src="media(row.asset)"
+          />
           <img v-if="row.stage === 'image'" class="refimg" :src="media(row.asset)" />
           <audio v-if="row.stage === 'voice'" controls :src="media(row.asset)" />
           <el-button v-else @click="useResult(row)">应用到当前版本</el-button>
