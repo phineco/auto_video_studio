@@ -50,7 +50,12 @@ app.once('browser-window-created', (_, win) => {
       await capture('home')
       await click('选择本地视频')
       await until('document.querySelector("video")?.readyState>=2')
-      await sleep(300)
+      await js("document.querySelector('video').muted=true;document.querySelector('video').play()")
+      await until("document.querySelector('video').currentTime>0.25")
+      await js("const video=document.querySelector('video');video.pause();video.currentTime=5")
+      await until(
+        "!document.querySelector('video').seeking && document.querySelector('video').currentTime>=4.95"
+      )
       await capture('edit')
       await click('模型中心')
       await sleep(500)
@@ -64,7 +69,9 @@ app.once('browser-window-created', (_, win) => {
       await sleep(200)
       await click('全部导出')
       await until('document.querySelectorAll(".compare video").length===4')
-      await sleep(500)
+      await click('从头同步播放')
+      await until("Array.from(document.querySelectorAll('.compare video')).every(v=>v.currentTime>0.25)")
+      await click('暂停全部')
       await capture('compare')
       assert.equal(
         (await readdir(dir, { recursive: true })).filter((p) => p.endsWith('/video.mp4')).length,

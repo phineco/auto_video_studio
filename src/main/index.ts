@@ -1,6 +1,7 @@
-import { app, BrowserWindow, ipcMain, protocol, net, session } from 'electron'
+import { app, BrowserWindow, ipcMain, protocol, session } from 'electron'
 import { join, dirname } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { serveMedia } from '../core/stream'
+import { fileURLToPath } from 'node:url'
 import { Store } from './store'
 import { actions } from './actions'
 
@@ -41,10 +42,7 @@ app.whenReady().then(async () => {
     try {
       const url = new URL(request.url)
       if (url.host !== 'media') return new Response(null, { status: 403 })
-      const range = request.headers.get('Range')
-      return await net.fetch(pathToFileURL(store.path(url.pathname.slice(1))).href, {
-        headers: range ? { Range: range } : {}
-      })
+      return await serveMedia(store.path(url.pathname.slice(1)), request)
     } catch {
       return new Response(null, { status: 404 })
     }
