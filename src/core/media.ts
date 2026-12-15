@@ -44,6 +44,38 @@ export async function probe(file: string, minDuration = 0.5) {
   }
 }
 
+export async function thumbnail(file: string, time: number, signal?: AbortSignal) {
+  if (!Number.isFinite(time) || time < 0) throw Error('取点时间无效')
+  const { stdout } = await execute(
+    'ffmpeg',
+    [
+      '-nostdin',
+      '-loglevel',
+      'error',
+      '-ss',
+      String(time),
+      '-threads',
+      '2',
+      '-i',
+      file,
+      '-frames:v',
+      '1',
+      '-vf',
+      'scale=240:240:force_original_aspect_ratio=decrease',
+      '-f',
+      'image2pipe',
+      '-vcodec',
+      'mjpeg',
+      '-q:v',
+      '4',
+      'pipe:1'
+    ],
+    { encoding: 'buffer', signal, timeout: 15000, maxBuffer: 1024 * 1024 }
+  )
+  if (!stdout.length) throw Error('取点没有可用画面')
+  return 'data:image/jpeg;base64,' + stdout.toString('base64')
+}
+
 export async function frame(file: string, time: number, destination: string, signal?: AbortSignal) {
   await ff(
     [

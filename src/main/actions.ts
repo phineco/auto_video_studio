@@ -4,7 +4,7 @@ import { dialog, shell } from 'electron'
 import { basename, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
-import { probe, storyboard, exportVersion, render } from '../core/media'
+import { probe, storyboard, exportVersion, render, thumbnail } from '../core/media'
 import { makeVariants, type Project } from '../shared'
 import { Store } from './store'
 
@@ -83,6 +83,11 @@ export function actions(store: Store, signal: () => AbortSignal) {
       if (!d.canceled) return store.asset(d.filePaths[0], 'dir')
     },
     reveal: (id: string) => shell.showItemInFolder(store.path(id)),
+    thumbnail: (id: string, time: number) => {
+      const p = store.project(id)
+      if (time >= p.duration) throw Error('取点超过原片时长')
+      return thumbnail(store.path(p.source), time, signal())
+    },
     preview: async (id: string, variant: string) => {
       const { p, edit } = resolveEdit(id, variant)
       // Keep only the latest preview for this project. Issue a fresh media URL on each rebuild.

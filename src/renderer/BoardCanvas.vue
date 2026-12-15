@@ -42,11 +42,12 @@ import {
   Check
 } from 'lucide-vue-next'
 import { ElMessage } from 'element-plus'
+import { useThumbnails } from './useThumbnails'
 import { useCreative } from './useCreative'
 import { call } from './state'
 import { clock, media, type Variant } from '../shared'
 import { stages, estimate } from '../config'
-import { boardLayout, bounds, connectShot, fork, invalidate, setRange, shotAt, sources } from '../board'
+import { boardLayout, bounds, connectShot, fork, invalidate, setRange, sources } from '../board'
 
 const {
   s,
@@ -289,9 +290,7 @@ function caption(text: string) {
   delete v.value.voice
   invalidate(v.value)
 }
-function thumb(t: number) {
-  return media((p.value.shots[shotAt(p.value, t)] || p.value.shots[0]).thumb)
-}
+const thumb = useThumbnails(p, index)
 function rangeLabel(row: Variant) {
   const { start, end } = bounds(p.value, row)
   return +start.toFixed(2) + ' – ' + +end.toFixed(2) + ' s'
@@ -544,7 +543,7 @@ async function plan() {
             </button>
           </div>
           <template v-if="panel === 'edit'">
-            <el-input v-model="v.name" maxlength="32" placeholder="分支名称" />
+            <el-input v-model="v.name" @input="invalidate(v)" maxlength="32" placeholder="分支名称" />
             <div class="spread">
               <strong>替换区间</strong><small>{{ +(region.end - region.start).toFixed(2) }} 秒</small>
             </div>
@@ -584,6 +583,7 @@ async function plan() {
             </template>
             <template v-else>
               <small>拖入分镜或连线替换，按顺序等分时长</small>
+              <small>取材起点（秒） · 双击缩略图播放原片</small>
               <div
                 v-for="(t, j) in v.offsets"
                 :key="j"

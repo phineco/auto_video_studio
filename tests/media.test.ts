@@ -3,7 +3,16 @@ import assert from 'node:assert/strict'
 import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { boundaries, ff, probe, render, exportVersion, storyboard, timeline } from '../src/core/media'
+import {
+  boundaries,
+  ff,
+  thumbnail,
+  probe,
+  render,
+  exportVersion,
+  storyboard,
+  timeline
+} from '../src/core/media'
 
 test('分镜包含首尾，过滤过密切点', () => {
   assert.deepEqual(boundaries(10, [0.1, 3, 3.2, 9.9]), [0, 3, 6.5, 10])
@@ -28,6 +37,10 @@ test('带空格的竖屏视频生成三个版本及局部替换，校验时长�
     file
   ])
   assert.ok((await storyboard(file, join(dir, 'frames'), 4)).length)
+  const early = await thumbnail(file, 0.25)
+  assert.match(early, /^data:image\/jpeg;base64,/)
+  assert.notEqual(early, await thumbnail(file, 2.5))
+  await assert.rejects(thumbnail(file, -1))
   for (const offsets of [[2], [1, 2], [3, 1, 2]]) {
     const result = await exportVersion(
       file,

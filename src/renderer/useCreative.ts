@@ -81,6 +81,16 @@ export function useCreative() {
           degree.value +
             ' ' +
             brief.value +
+            (k === 'plan'
+              ? ' 基于分支 ' +
+                v.value.name +
+                ' 取点 ' +
+                v.value.offsets.join(',') +
+                ' 画面要求 ' +
+                v.value.prompt +
+                ' 台词 ' +
+                v.value.caption
+              : '') +
             (k === 'caption' || k === 'review' ? ' ' + v.value.prompt + ' ' + v.value.caption : ''),
           index.value
         )

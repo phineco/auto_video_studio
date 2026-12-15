@@ -314,7 +314,14 @@ function sync(play: boolean) {
       <el-input
         type="textarea"
         v-model="v.caption"
-        @input="invalidate(v)"
+        @input="
+          () => {
+            if (v) {
+              delete v.voice
+              invalidate(v)
+            }
+          }
+        "
         placeholder="替换段台词，填写后附带 SRT 字幕"
       />
       <p>替换配音会覆盖该段全部原声，包括背景音乐。原片内嵌字幕会随画面保留。</p>

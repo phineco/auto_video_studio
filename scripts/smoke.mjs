@@ -35,6 +35,15 @@ globalThis.fetch = async (url, options) => {
     const req = JSON.parse(options.body)
     assert.equal(req.model, 'test-model')
     calls++
+    if (req.messages[0].content.includes('基于分支')) {
+      const plans = Array.from({ length: 3 }, (_, i) => ({
+        name: '新分支 ' + i,
+        prompt: '画面 ' + i,
+        offsets: [i],
+        caption: '台词 ' + i
+      }))
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ plans }) } }] })
+    }
     return Response.json({ choices: [{ message: { content: '测试 ' + calls } }] })
   }
   return originalFetch(url, options)
@@ -63,6 +72,13 @@ app.once('browser-window-created', (_, win) => {
       await click('选择本地视频')
       await until('document.querySelectorAll(".vue-flow__node").length===8')
       await sleep(800)
+      await until(
+        "Array.from(document.querySelectorAll('.frames img')).every(el=>el.src.startsWith('data:image/jpeg') && el.naturalWidth>0)"
+      )
+      assert.equal(
+        await js("new Set(Array.from(document.querySelectorAll('.frames img'), el=>el.src)).size"),
+        6
+      )
       await capture('canvas')
       const current = () => js("(async()=>window.studio('open',(await window.studio('list'))[0].id))()")
       const point = (selector) =>
@@ -142,6 +158,7 @@ app.once('browser-window-created', (_, win) => {
  m.price=0.1
  m.url='http://127.0.0.1:8099/v1'
  cfg.routes.marketing=m.id
+ cfg.routes.plan=m.id
  await window.studio('configure',cfg,{})
  const [p]=await window.studio('list')
  for(let i=0;i<3;i++)await window.studio('analyze',p.id,'marketing',1,'',0)
@@ -156,9 +173,11 @@ app.once('browser-window-created', (_, win) => {
       assert.equal(calls, 3)
       await click('清除选择')
       await until('document.querySelectorAll(".history article").length===3')
-      await click('分镜剪辑')
-      await sleep(200)
+      await click('创作画布')
+      await until("document.querySelector('.branch')")
       await click('全部导出')
+      await until("document.querySelectorAll('.result .use').length===3")
+      await click('版本对比')
       await until('document.querySelectorAll(".compare video").length===4')
       await click('从头同步播放')
       await until("Array.from(document.querySelectorAll('.compare video')).every(v=>v.currentTime>0.25)")
@@ -176,7 +195,18 @@ app.once('browser-window-created', (_, win) => {
       assert.deepEqual((await current()).board.positions.source, connected.board.positions.source)
       assert.deepEqual((await current()).board.viewport, savedViewport)
       await capture('reopen')
-      console.log('PASS: import, player, batch export, compare and reopen')
+      await click('AI 拆解')
+      await click('生成方案并添加分支')
+      await until("document.querySelector('.el-message-box')")
+      await click('确认提交')
+      await until("document.querySelectorAll('.branch').length===6")
+      await sleep(500)
+      assert.equal(calls, 4)
+      assert.equal((await current()).variants[3].caption, '台词 0')
+      await capture('plans')
+      console.log(
+        'PASS: import, canvas drag, connect, undo/redo, duplicate, preview, batch export, compare, reopen, mock AI branches'
+      )
       app.exit(0)
     } catch (e) {
       console.error(e)
